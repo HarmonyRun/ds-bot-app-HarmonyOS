@@ -7,8 +7,8 @@
 import { util } from '@kit.ArkTS';
 
 /** 把 ArrayBuffer 编码成 base64 字符串。 */
-export function toBase64(buffer: ArrayBuffer): string {
+export function toBase64(buffer: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(buffer);
   const helper = new util.Base64Helper();
-  return helper.encodeToStringSync(bytes);
+  return helper.encodeToString(bytes);
 }

@@ -407,6 +407,7 @@ struct Index {
   @State botsVisible: boolean = false;
   @State botEditingId: string = '';
   @State botForm: BotForm = { id: '', name: '', role: '', instructions: '', model: '', effort: '', avatarImage: '' };
+  private avatarPickGeneration: number = 0;
   @State botBusy: boolean = false;
   @State botError: string = '';
   @State botNotice: string = '';
@@ -1925,8 +1926,10 @@ struct Index {
   private async pickBotAvatar(): Promise<void> {
     if (this.botBusy) return;
     this.botError = '';
+    const generation: number = ++this.avatarPickGeneration;
     try {
       const picked = await AttachmentPicker.pickAvatar();
+      if (generation !== this.avatarPickGeneration || !this.botsVisible || this.botEditingId.length === 0) return;
       hilog.info(0xD5B0, 'BotAvatar',
         'picked mediaType=%{public}s b64Len=%{public}d error=%{public}s',
         picked.mediaType, picked.base64.length, picked.error);
@@ -1952,6 +1955,7 @@ struct Index {
       this.botForm = next;
       this.toast('头像已选择，点保存生效');
     } catch (error) {
+      if (generation !== this.avatarPickGeneration || !this.botsVisible || this.botEditingId.length === 0) return;
       const message = (error as Error).message;
       if (message.length > 0 && !message.toLowerCase().includes('cancel')) {
         this.botError = `选择头像失败：${message}`;
@@ -1961,6 +1965,7 @@ struct Index {
 
   /** 清除 Bot 头像（回到矢量默认）。 */
   private clearBotAvatar(): void {
+    this.avatarPickGeneration += 1;
     this.botForm = {
       id: this.botForm.id, name: this.botForm.name, role: this.botForm.role,
       instructions: this.botForm.instructions, model: this.botForm.model,
@@ -2012,6 +2017,7 @@ struct Index {
   private async openBotEditor(botId: string): Promise<void> {
     const bot = this.teamBotOf(botId);
     if (bot === undefined) return;
+    this.avatarPickGeneration += 1;
     this.botForm = formOfBot(bot);
     this.botEditingId = botId;
     this.botError = '';
