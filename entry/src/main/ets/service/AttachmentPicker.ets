@@ -2,7 +2,7 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { picker } from '@kit.CoreFileKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { PendingAttachment, attachmentProblem, baseName, isImageType, mediaTypeOf } from '../logic/Attachments';
-import { avatarTypeProblem } from '../logic/Bots';
+import { AVATAR_DATA_URL_MAX, avatarTypeProblem } from '../logic/Bots';
 import { toBase64 } from './Base64';
 
 /**
@@ -37,14 +37,22 @@ export class AttachmentPicker {
     const problem = avatarTypeProblem(mediaType);
     if (problem.length > 0) return { mediaType: mediaType, base64: '', error: problem };
     try {
-      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+      const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
       try {
-        const stat = fileIo.statSync(file.fd);
-        const buffer = new ArrayBuffer(stat.size);
-        fileIo.readSync(file.fd, buffer);
-        return { mediaType: mediaType, base64: toBase64(buffer), error: '' };
+        const stat: fileIo.Stat = await fileIo.stat(file.fd);
+        // 按带填充的 Base64 长度预检，避免整张读入超限图片。
+        const urlLength: number = `data:${mediaType};base64,`.length + 4 * Math.ceil(stat.size / 3);
+        if (urlLength > AVATAR_DATA_URL_MAX) {
+          return {
+            mediaType: mediaType, base64: '',
+            error: `头像太大或格式不支持（上限约 ${Math.round(AVATAR_DATA_URL_MAX / 1000)}KB 的 base64）`
+          };
+        }
+        const buffer: ArrayBuffer = new ArrayBuffer(stat.size);
+        await fileIo.read(file.fd, buffer);
+        return { mediaType: mediaType, base64: await toBase64(buffer), error: '' };
       } finally {
-        fileIo.closeSync(file);
+        await fileIo.close(file);
       }
     } catch (error) {
       return { mediaType: mediaType, base64: '', error: `读取失败：${(error as Error).message}` };
